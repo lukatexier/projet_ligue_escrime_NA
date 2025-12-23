@@ -1,0 +1,128 @@
+const sql = require('mssql');
+const mariadb = require('mariadb'); // Connexion à MariaDB
+const bcrypt = require('bcrypt');
+require('dotenv').config();
+
+// Vérification des variables d'environnement
+console.log(process.env.SQL_SERVER_HOST);
+console.log(process.env.SQL_SERVER_USER);
+console.log(process.env.SQL_SERVER_DATABASE);
+
+// Fonction pour récupérer les utilisateurs de SQL Server
+async function getGroupesFromSQLServer() {
+  try {
+    const pool = await sql.connect({
+      user: process.env.SQL_SERVER_USER,
+      password: process.env.SQL_SERVER_PASSWORD,
+      server: process.env.SQL_SERVER_HOST,
+      database: process.env.SQL_SERVER_DATABASE,
+      options: {
+        encrypt: true, // pour la connexion sécurisée
+        trustServerCertificate: true
+      }
+    });
+
+    // Exemple de requête pour récupérer les utilisateurs
+    const result = await pool.request().query('SELECT id, libelle, dicipline, politique, saison FROM Groupe');
+    
+    // Fermer la connexion à SQL Server
+    await pool.close();
+
+    return result.recordset; // Retourne les utilisateurs récupérés
+  } catch (error) {
+    console.error('Erreur lors de la récupération des groupes depuis SQL Server:', error);
+    throw error;
+  }
+}
+
+async function createGroupeToMariaDB(groupe) {
+    const connection = await mariadb.createConnection({
+        host: process.env.MARIADB_HOST,
+        user: process.env.MARIADB_USER,
+        password: process.env.MARIADB_PASSWORD,
+        port: process.env.MARIADB_PORT,
+        database: process.env.MARIADB_DATABASE
+      });
+
+      const ids = await connection.query('select next value for groupe_id_seq as id');
+      console.log(ids[0].id);
+      if (ids.lenghth == 0) {
+        console.log('Aucun id disponible dans la séquence groupe_id_seq');
+        return null;
+      }
+      groupe.id = ids[0].id;
+    
+        // Insérer l'utilisateur dans MariaDB en préservant l'id et en cryptant le mot de passe
+        const query = 'INSERT INTO Groupe (id, libelle, dicipline, politique, saison) VALUES (?, ?, ?, ?, ?)';
+        
+        await connection.query(
+            query,
+            [groupe.id, groupe.libelle, groupe.dicipline, groupe.politique, groupe.saison]
+        );
+    
+        console.log(`groupe ${groupe.libelle} inséré avec succès dans MariaDB avec l'id ${groupe.id}`);
+      
+    
+      // Fermer la connexion après l'insertion
+      connection.end();
+      return groupe;
+    }
+
+
+
+// Fonction pour insérer les utilisateurs dans MariaDB
+async function insertGroupesToMariaDB(groupes) {
+const connection = await mariadb.createConnection({
+    host: process.env.MARIADB_HOST,
+    user: process.env.MARIADB_USER,
+    password: process.env.MARIADB_PASSWORD,
+    port: process.env.MARIADB_PORT,
+    database: process.env.MARIADB_DATABASE
+  });
+
+  for (const groupe of groupes) {
+
+    // Insérer l'utilisateur dans MariaDB en préservant l'id et en cryptant le mot de passe
+    const query = 'INSERT INTO Groupe (id, libelle, dicipline, politique, saison) VALUES (?, ?, ?, ?, ?)';
+    await connection.query(
+        query,
+        [groupe.id, groupe.libelle, groupe.dicipline, groupe.politique, groupe.saison]
+    );
+
+    console.log(`groupe ${groupe.libelle} inséré avec succès dans MariaDB avec l'id ${groupe.id}`);
+}
+
+  // Fermer la connexion après l'insertion
+  connection.end();
+}
+
+// Fonction principale pour transférer les données
+async function transferData() {
+  try {
+    // 1. Récupérer les utilisateurs de SQL Server
+    const groupes = await getGroupesFromSQLServer();
+
+    // 2. Insérer les utilisateurs dans MariaDB
+    await insertGroupesToMariaDB(groupes);
+
+    console.log('Transfert des utilisateurs terminé.');
+  } catch (error) {
+    console.error('Erreur lors du transfert des utilisateurs:', error);
+  }
+}
+
+// Lancer le transfert de données
+//transferData();
+const test = async () => {
+    await createGroupeToMariaDB({
+        libelle: 'Groupe Test',
+        dicipline: 1,
+        politique: 'Politique Test',
+        saison: 1
+
+    });
+
+}
+transferData();
+ 
+

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Disciplines</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <style>
+    .discipline-card {
+      cursor: pointer;
+      transition: transform 0.2s ease-in-out;
+      padding: 0.5rem;
+      font-size: 0.9rem;
+      height: 100%;
+    }
+    .discipline-card:hover {
+      transform: scale(1.03);
+    }
+    .discipline-card .card-body {
+      padding: 0.5rem !important;
+    }
+  </style>
+</head>
+<body>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="administration/composant/bandeau.js?ver=1.5" type="module"></script>  
+  <entete-public></entete-public>
+
+  <div id="app" class="container mt-4">
+    <h1 class="mb-3">Disciplines</h1>
+    <br/>
+    <label for="filtre-saison" class="form-label">Saison :</label>
+    <select id="filtre-saison" class="form-select mb-4" v-model="saisonSelectionnee">
+      <option value="">-- Choisir une saison --</option>
+      <option v-for="saison in saisons" :key="saison.id" :value="saison.id">
+        {{ saison.libelle }}
+      </option>
+    </select>
+    <label for="filtre-arme" class="form-label">Filtrer par arme :</label>
+    <select id="filtre-arme" class="form-select mb-4" v-model="armeSelectionnee" @change="chargerDisciplines">
+      <option value="">-- Toutes --</option>
+      <option v-for="arme in armes" :key="arme.id" :value="arme.id">
+        {{ arme.nom }}
+      </option>
+    </select>
+
+    <div class="row">
+      <div class="col-6 col-sm-4 col-md-3 col-lg-2 mb-2" v-for="discipline in disciplines" :key="discipline.id">
+        <div class="card discipline-card text-center" @click="clicDiscipline(discipline)">
+
+          <div class="card-body">
+            <strong>{{ discipline.abreviation }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VueJS -->
+  <script type="module">
+    import { createApp } from '/administration/script/vue.esm-browser.prod.min.js';
+
+    createApp({
+      data() {
+        return {
+          disciplines: [],
+          armeSelectionnee: '',
+          armes: [
+            { id: 1, nom: 'Épée' },
+            { id: 2, nom: 'Fleuret' },
+            { id: 3, nom: 'Sabre' }
+          ],
+          saisons: []
+        };
+      },
+      methods: {
+        async chargerSaisons() {
+          const res = await fetch('/api/saison');
+          if (res.ok) {
+            this.saisons = await res.json();
+            console.log('Saisons reçues:', this.saisons);
+          } else {
+            console.error("Erreur lors de la récupération des saisons.");
+          }
+        },
+
+        async chargerDisciplines() {
+          let url = '/api/discipline';
+          if (this.armeSelectionnee) {
+            url += '/' + this.armeSelectionnee;
+          }
+
+          const res = await fetch(url);
+          if (res.ok) {
+            this.disciplines = await res.json();
+            console.log('Disciplines reçues:', this.disciplines); 
+          } else {
+            console.error("Erreur lors de la récupération des disciplines.");
+          }
+        },
+        clicDiscipline(discipline) {
+            console.log('discipline:', discipline);
+            console.log('abreviation:', discipline.abreviation);
+            this.allerAuClassement(discipline.id, discipline.abreviation);
+        },
+        allerAuClassement(idDiscipline,abreviation) {
+            const saison = this.saisonSelectionnee || 7;
+            const url = `classement.html?discipline=${idDiscipline}&saison=${saison}&abreviation=${abreviation}`;
+            window.location.href = url;
+        },
+        async chargerBandeau() {
+        const res = await fetch('util/Bandeau.html');
+        if (res.ok) {
+          this.bandeauHtml = await res.text();
+        }
+        }
+      },
+      mounted() {
+        this.chargerBandeau();
+        this.chargerSaisons();
+        this.chargerDisciplines();
+      }
+    }).mount('#app');
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

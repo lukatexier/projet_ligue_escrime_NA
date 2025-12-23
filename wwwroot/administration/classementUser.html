@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Classement Discipline</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <script src="composant/BandeauAdmin.js?ver=1.5"></script>
+  <entete-lena></entete-lena>
+
+  <div id="app" class="container my-4">
+    <h1>Classement {{ abreviation }} - Saison {{ libelleSaison }}</h1>
+    
+      
+
+    <div>   
+      <h2>Saison :</h2>
+      <select v-model="saison" class="form-select mb-3">
+        <option v-for="s in saisons" :value="s.id">{{ s.libelle }}</option>
+      </select>
+    </div>
+
+    <div v-if="loading" class="alert alert-info">Chargement du classement...</div>
+    <div v-if="error" class="alert alert-danger">{{ error }}</div>
+
+    <table v-if="classement.length" class="table table-striped mt-3">
+      <thead>
+        <tr>
+          <th></th>
+          <th>Rang</th>
+          <th>Nom</th>
+          <th>Prénom</th>
+          <th>Club</th>
+          <th>Points</th>
+        </tr>
+      </thead>
+      <tbody>
+        <template v-for="item in classement" :key="item.id">
+          <tr>
+            <td>
+              <button class="btn btn-sm" @click="toggleTireur(item.id)">
+                <i :class="tireurOuvert === item.id ? 'bi bi-chevron-down' : 'bi bi-chevron-right'"></i>
+              </button>
+            </td>
+            <td>{{ item.rang }}</td>
+            <td>{{ item.nom }}</td>
+            <td>{{ item.prenom }}</td>
+            <td>{{ item.club }}</td>
+            <td>{{ item.points }}</td>
+          </tr>
+          <tr v-if="tireurOuvert === item.id">
+            <td colspan="6">
+              <div v-if="pointsTireurs[item.id]">
+                <table class="table table-bordered table-sm">
+                  <thead>
+                    <tr>
+                      <th>Épreuve</th>
+                      <th>Place</th>
+                      <th>Points</th>
+                      <th>Points réels</th>
+                      <th>Participants</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="res in pointsTireurs[item.id]" :key="res.epreuve">
+                      <td>{{ res.nom }}</td>
+                      <td>{{ res.placeFinal }}</td>
+                      <td>{{ res.points }}</td>
+                      <td>{{ res.pointsReel }}</td>
+                      <td>{{ res.participants }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div v-else>Chargement...</div>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+
+    <div v-else-if="!loading">Aucun classement disponible.</div>
+  </div>
+
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script>
+    const { createApp } = Vue;
+
+    createApp({
+      data() {
+        return {
+          discipline: null,
+          abreviation: null,
+          saison: null,
+          libelleSaison: null,
+          classement: [],
+          saisons: [],
+          loading: false,
+          error: null,
+          tireurOuvert: null,
+          pointsTireurs: {}
+        };
+      },
+      watch: {
+        saison(newSaison) {
+          this.chargerClassementEtSaison();
+        }
+      },
+      methods: {
+        async listeSaison() {
+          try {
+            const res = await fetch('/api/saison');
+            if (!res.ok) throw new Error('Erreur lors de la récupération des saisons.');
+            this.saisons = await res.json();
+            if (!this.saison && this.saisons.length > 0) {
+              this.saison = this.saisons[0].id;
+              await this.chargerClassementEtSaison();
+            }
+          } catch (err) {
+            this.error = err.message;
+          }
+        },
+        async logout() {
+          try {
+            await fetch('/api/logout', {
+              method: 'GET',
+              credentials: 'include' // Important pour envoyer les cookies
+            });
+            window.location.href = '../index.html'; // Redirige vers la page publique
+          } catch (error) {
+            console.error("Erreur lors de la déconnexion :", error);
+          }
+        },
+        async chargerSaison() {
+          try {
+            const res = await fetch(`/api/saison/${this.saison}`);
+            if (!res.ok) throw new Error('Erreur lors de la récupération de la saison.');
+            const data = await res.json();
+            this.libelleSaison = data.libelle;
+          } catch (err) {
+            this.error = err.message;
+          }
+        },
+        async chargerClassement() { 
+          this.loading = true;
+          this.error = null;
+          try {
+            const response = await fetch(`/api/classement/${this.discipline}/${this.saison}`);
+            if (!response.ok) throw new Error('Erreur lors de la récupération du classement.');
+            const data = await response.json();
+            this.classement = data;
+          } catch (err) {
+            this.error = err.message;
+          } finally {
+            this.loading = false;
+          }
+        },
+        async chargerClassementEtSaison() {
+          await this.chargerSaison();
+          await this.chargerClassement();
+        },
+        async toggleTireur(tireurId) {
+          if (this.tireurOuvert === tireurId) {
+            this.tireurOuvert = null;
+            return;
+          }
+
+          this.tireurOuvert = tireurId;
+
+          if (!this.pointsTireurs[tireurId]) {
+            try {
+              const res = await fetch(`/api/classement/${tireurId}/${this.discipline}/${this.saison}`);
+              if (!res.ok) throw new Error('Erreur lors de la récupération des compétitions du tireur.');
+              const data = await res.json();
+              this.pointsTireurs[tireurId] = data;
+            } catch (err) {
+              console.error(err);
+              this.pointsTireurs[tireurId] = [];
+            }
+          }
+        }
+      },
+      mounted() {
+        const params = new URLSearchParams(window.location.search);
+        this.discipline = params.get('discipline');
+        this.saison = params.get('saison');
+        this.abreviation = params.get('abreviation');
+
+        if (this.discipline && this.saison) {
+            this.chargerClassement();
+            this.listeSaison();
+        } else {
+          this.error = "Paramètres 'discipline' et 'saison' requis dans l'URL.";
+        }
+      }
+    }).mount('#app');
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

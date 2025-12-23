@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Liste des Compétitions</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+</head>
+<body>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="composant/bandeauAdmin.js"></script>
+  <entete-lena></entete-lena>
+
+  <div id="app" class="container my-4">
+    <h1 class="mb-4">Liste des Compétitions</h1>
+
+    <!-- Bouton d'ajout -->
+    <button class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#ajoutCompetitionModal">
+      <i class="bi bi-plus-circle"></i> Ajouter une compétition
+    </button>
+
+    <!-- Filtre par saison -->
+    <div class="mb-3">
+      <label for="saison" class="form-label">Filtrer par saison :</label>
+      <select v-model="saisonSelectionnee" class="form-select" id="saison">
+        <option :value="null">Toutes les saisons</option>
+        <option v-for="s in saisons" :key="s.id" :value="s.id">{{ s.libelle }}</option>
+      </select>
+    </div>
+
+    <div v-if="loading" class="alert alert-info">Chargement...</div>
+    <div v-if="error" class="alert alert-danger">{{ error }}</div>
+
+    <table v-if="competitions.length" class="table table-striped">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nom</th>
+          <th>Lieu</th>
+          <th>Date</th>
+          <th>Saison</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="comp in competitions" :key="comp.id">
+          <td>{{ comp.id }}</td>
+          <td><a :href="`epreuve.html?competition=${comp.id}`">{{ comp.nom }}</a></td>
+          <td>{{ comp.lieu }}</td>
+          <td>{{ comp.date }}</td>
+          <td>{{ comp.saison }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div v-else-if="!loading">Aucune compétition trouvée.</div>
+
+    <!-- Modal d'ajout -->
+    <div class="modal fade" id="ajoutCompetitionModal" tabindex="-1" aria-labelledby="ajoutCompetitionLabel" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <form @submit.prevent="ajouterCompetition">
+            <div class="modal-header">
+              <h5 class="modal-title" id="ajoutCompetitionLabel">Nouvelle Compétition</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+            <div class="modal-body">
+              <div class="mb-3">
+                <label class="form-label">Nom</label>
+                <input type="text" class="form-control" v-model="nouvelleCompetition.nom" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Lieu</label>
+                <input type="text" class="form-control" v-model="nouvelleCompetition.lieu" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Date</label>
+                <input type="date" class="form-control" v-model="nouvelleCompetition.date" required>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+              <button type="submit" class="btn btn-success">Enregistrer</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vue.js -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <script>
+    const { createApp } = Vue;
+
+    createApp({
+      data() {
+        return {
+          competitions: [],
+          loading: false,
+          error: null,
+          saisons: [],
+          saisonSelectionnee: null,
+          nouvelleCompetition: {
+            nom: '',
+            lieu: '',
+            date: '',
+            saison: null
+          }
+        };
+      },
+      watch: {
+        saisonSelectionnee() {
+          this.chargerCompetitions();
+        }
+      },
+      methods: {
+        async chargerSaisons() {
+          try {
+            const res = await fetch('/api/saison');
+            if (res.ok) {
+              this.saisons = await res.json();
+            }
+          } catch (e) {
+            console.error("Erreur:", e);
+          }
+        },
+        async chargerSaisonActuelle() {
+          try {
+            const res = await fetch("/api/saison/actuelle");
+            if (res.ok) {
+              const data = await res.json();
+              this.nouvelleCompetition.saison = data.id;
+            }
+          } catch (e) {
+            console.error("Erreur récupération saison actuelle", e);
+          }
+        },
+        async chargerCompetitions() {
+          this.loading = true;
+          this.error = null;
+          try {
+            let url = "/api/competition";
+            if (this.saisonSelectionnee) {
+              url = `/api/competition/saison/${this.saisonSelectionnee}`;
+            }
+            const res = await fetch(url);
+            if (!res.ok) throw new Error("Erreur lors du chargement des compétitions.");
+            this.competitions = await res.json();
+          } catch (err) {
+            this.error = err.message;
+          } finally {
+            this.loading = false;
+          }
+        },
+        async ajouterCompetition() {
+          try {
+            const res = await fetch('/api/competition', {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(this.nouvelleCompetition)
+            });
+            if (!res.ok) throw new Error("Erreur lors de l'ajout.");
+
+            // Masquer la modale
+            const modalEl = document.getElementById('ajoutCompetitionModal');
+            let modal = bootstrap.Modal.getInstance(modalEl);
+            if (!modal) modal = new bootstrap.Modal(modalEl);
+            modal.hide();
+
+            // Revenir le focus sur le bouton
+            document.querySelector('[data-bs-target="#ajoutCompetitionModal"]').focus();
+
+            // Réinitialiser le formulaire
+            this.nouvelleCompetition = {
+              nom: '',
+              lieu: '',
+              date: '',
+              saison: this.nouvelleCompetition.saison
+            };
+
+            // Recharger la liste
+            this.chargerCompetitions();
+          } catch (err) {
+            alert("Erreur: " + err.message);
+          }
+        }
+      },
+      mounted() {
+        this.chargerSaisons();
+        this.chargerSaisonActuelle();
+        this.chargerCompetitions();
+      }
+    }).mount("#app");
+  </script>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

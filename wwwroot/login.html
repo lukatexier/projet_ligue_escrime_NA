@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mon Application Vue</title>
+</head>
+<body>
+ 
+    <h1>Connexion</h1>
+
+    <label>Identifiant</label><br/>
+    <input type="text" id="username"/><br/>
+    <label>Mot de passe</label><br/>
+    <input type="password" id="password"/><br/>
+    <button onclick="connexion()">Connexion</button><br/>
+
+    <script>
+        var urlapplication = window.location.protocol + '//' + window.location.host;
+        const connexion=async()=> {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            if (username != '' && password != '') {
+                var response = await fetch(urlapplication + '/api/login', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Basic ' + btoa(username + ':' + password)
+                    },
+                    
+                });
+                console.log(response);
+                if (response.ok) {
+                    var data = await response.text();
+                    console.log(data);
+                    self.location=urlapplication+'/administration/accueilUser.html';
+                } else {
+                    alert('Erreur lors de la connexion. Veuillez réessayer.');
+                }
+            
+            } else {
+                alert('Identifiant ou mot de passe incorrect.');
+            }
+        }
+    </script>
+</body>
+</html>
